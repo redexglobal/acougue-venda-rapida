@@ -33,6 +33,7 @@ function lerToken(t){
   const d = JSON.parse(Buffer.from(p, 'base64url').toString()); return d.exp > Date.now() ? d : null;
 }
 const senhaNova = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; return Array.from(randomBytes(10), b => a[b % a.length]).join('').replace(/(.{5})/, '$1-'); };
+const escolhida = v => { const t = String(v || '').trim(); return t.length >= 6 ? t.slice(0, 64) : ''; };   // 30/11: senha digitada pela equipe
 const usuarioDe = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '').slice(0, 24);
 const txt = (s, n = 60) => String(s ?? '').replace(/[<>]/g, '').trim().slice(0, n);
 
@@ -89,12 +90,19 @@ export default async function handler(req, res){
 
     // ---------- admin ----------
     if (acao === 'admin-entrar'){
-      if (!ADMIN) return responder(res, 503, { erro: 'Senha do administrador não configurada.' });
-      const tent = await redis('INCR', 'admin:tentativas'); if (tent === 1) await redis('EXPIRE', 'admin:tentativas', '900');
+      // 30/11/2026: equipe com usuário próprio (sócio etc.); usuário "vilson" (ou vazio) usa a senha mestra do ambiente.
+      const u = usuarioDe(b.usuario), chaveT = 'admin:tentativas:' + (u || 'mestre');
+      const tent = await redis('INCR', chaveT); if (tent === 1) await redis('EXPIRE', chaveT, '900');
       if (tent > 8) return responder(res, 429, { erro: 'Muitas tentativas. Espere 15 minutos.' });
-      if (!igual(b.senha || '', ADMIN)) return responder(res, 403, { erro: 'Senha incorreta.' });
-      await redis('DEL', 'admin:tentativas');
-      return responder(res, 200, { token: assinar({ papel: 'admin', exp: Date.now() + 12 * H }) });
+      const equipe = (await getJ('admins')) || [];
+      const m = u && equipe.find(a => a.usuario === u && !a.inativo);
+      let quem = null;
+      if (m && confere(b.senha || '', m.senha)) quem = { usuario: m.usuario, nome: m.nome };
+      else if ((!u || u === 'vilson') && ADMIN && igual(b.senha || '', ADMIN)) quem = { usuario: 'vilson', nome: 'Vilson' };
+      if (!quem) return responder(res, 403, { erro: 'Usuário ou senha incorretos.' });
+      await redis('DEL', chaveT);
+      if (m){ m.ultimoAcesso = Date.now(); await setJ('admins', equipe); }
+      return responder(res, 200, { token: assinar({ papel: 'admin', quem: quem.usuario, exp: Date.now() + 12 * H }), quem });
     }
     if (acao?.startsWith('admin-')){
       if (tok?.papel !== 'admin') return responder(res, 401, { erro: 'Entre de novo no painel administrativo.' });
@@ -106,14 +114,33 @@ export default async function handler(req, res){
           mrr: ativas.reduce((s, c) => s + PLANOS[c.plano].porMes * (c.tvs || 1), 0),
           atrasadas: contas.filter(c => ['carencia', 'suspensa'].includes(c.situacao.codigo)).length } });
       }
+      // ---------- 30/11/2026: equipe (administradores) ----------
+      if (acao.startsWith('admin-equipe')){
+        const equipe = (await getJ('admins')) || [];
+        const semSenha = a => { const { senha, ...r } = a; return r; };
+        if (acao === 'admin-equipe-listar') return responder(res, 200, { equipe: [{ usuario: 'vilson', nome: 'Vilson', mestre: true }, ...equipe.map(semSenha)], eu: tok.quem || 'vilson' });
+        if (acao === 'admin-equipe-criar'){
+          const nome = txt(b.nome, 40); if (!nome) return responder(res, 400, { erro: 'Informe o nome.' });
+          const usuario = usuarioDe(b.usuario || nome.split(' ')[0]); if (!usuario) return responder(res, 400, { erro: 'Usuário inválido.' });
+          if (usuario === 'vilson' || equipe.some(a => a.usuario === usuario)) return responder(res, 409, { erro: 'Esse usuário já existe. Escolha outro.' });
+          const senha = senhaNova();
+          equipe.push({ usuario, nome, contato: txt(b.contato, 40), senha: hashSenha(senha), criado: Date.now(), criadoPor: tok.quem || 'vilson' });
+          await setJ('admins', equipe);
+          return responder(res, 200, { usuario, nome, senha });   // senha aparece UMA vez
+        }
+        const a = equipe.find(x => x.usuario === usuarioDe(b.usuario)); if (!a) return responder(res, 404, { erro: 'Administrador não encontrado.' });
+        if (acao === 'admin-equipe-senha'){ const senha = senhaNova(); a.senha = hashSenha(senha); await setJ('admins', equipe); return responder(res, 200, { usuario: a.usuario, nome: a.nome, senha }); }
+        if (acao === 'admin-equipe-ativo'){ if (a.usuario === tok.quem) return responder(res, 400, { erro: 'Você não pode desativar a si mesmo.' }); a.inativo = !b.ativo; await setJ('admins', equipe); return responder(res, 200, { ok: true }); }
+        return responder(res, 400, { erro: 'Ação desconhecida.' });
+      }
       if (acao === 'admin-criar'){
         const plano = PLANOS[b.plano] ? b.plano : 'mensal', tvs = Math.min(50, Math.max(1, parseInt(b.tvs, 10) || 1));
         const nome = txt(b.nome), loja = txt(b.loja) || nome; if (!loja) return responder(res, 400, { erro: 'Informe o nome da loja.' });
         let usuario = usuarioDe(b.usuario || loja) || 'loja';
         if (await redis('GET', 'usuario:' + usuario)) usuario += '.' + randomBytes(2).toString('hex');
-        const senha = senhaNova(), id = randomBytes(6).toString('base64url');
+        const senha = escolhida(b.senha) || senhaNova(), id = randomBytes(6).toString('base64url');
         const teste = Math.min(30, Math.max(0, parseInt(b.diasTeste, 10) || 0));
-        const c = { id, nome, loja, contato: txt(b.contato, 40), usuario, senha: hashSenha(senha), plano, tvs,
+        const c = { id, nome, loja, contato: txt(b.contato, 40), usuario, senha: hashSenha(senha), plano, tvs, endereco: txt(b.endereco, 140), instagram: txt(b.instagram, 40), email: txt(b.email, 80), criadoPor: tok.quem || 'vilson',
           venc: Date.now() + (teste ? teste * D : 0), criada: Date.now(), pagamentos: [], instalacao: { quer: !!b.instalacao, data: txt(b.dataInstalacao, 20), obs: '' }, obs: txt(b.obs, 300) };
         await setJ('conta:' + id, c); await redis('SET', 'usuario:' + usuario, id);
         await setJ('contas:ids', [...await listaIds(), id]);
@@ -129,6 +156,8 @@ export default async function handler(req, res){
       } else if (acao === 'admin-editar'){
         if (b.loja !== undefined) c.loja = txt(b.loja); if (b.nome !== undefined) c.nome = txt(b.nome);
         if (b.contato !== undefined) c.contato = txt(b.contato, 40); if (b.obs !== undefined) c.obs = txt(b.obs, 300);
+        ['endereco', 'instagram', 'email'].forEach(k => { if (b[k] !== undefined) c[k] = txt(b[k], k === 'endereco' ? 140 : 80); });
+        if (b.links !== undefined) c.links = String(b.links || '').split(/\s+/).filter(l => /^https:\/\/[\w.-]+\.[a-z]{2,}(\/[\w\/?=&.-]*)?$/i.test(l)).slice(0, 50);
         if (b.tvs !== undefined) c.tvs = Math.min(50, Math.max(1, parseInt(b.tvs, 10) || 1));
         if (PLANOS[b.plano]) c.plano = b.plano;
         if (b.venc) { const t = Date.parse(b.venc + 'T23:59:00-03:00'); if (t) c.venc = t; }
@@ -137,7 +166,7 @@ export default async function handler(req, res){
       } else if (acao === 'admin-bloquear'){
         c.bloqueioManual = !!b.bloquear;
       } else if (acao === 'admin-nova-senha'){
-        const senha = senhaNova(); c.senha = hashSenha(senha); await setJ('conta:' + c.id, c);
+        const senha = escolhida(b.senha) || senhaNova(); c.senha = hashSenha(senha); await setJ('conta:' + c.id, c);
         return responder(res, 200, { conta: publica(c), usuario: c.usuario, senha });
       } else if (acao === 'admin-arquivar'){
         c.arquivada = true; c.bloqueioManual = true;   // nunca apaga: só tira da operação

@@ -37,6 +37,21 @@
   .senha{background:#0c0e12;border:1px dashed var(--o);border-radius:10px;padding:12px;font:700 18px ui-monospace,monospace;margin:8px 0}
   .ao-vivo{aspect-ratio:16/9;width:100%;border:0;border-radius:10px;background:#000}
   .aviso{background:#2a2110;border:1px solid #6b5420;color:#f3d79a;border-radius:10px;padding:10px 12px;margin-bottom:14px}
+  .abas{display:flex;gap:6px;margin-bottom:14px}.abas button[aria-selected="true"]{background:var(--o);border-color:var(--o);color:#1a1205}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+  .card{background:var(--c);border:1px solid var(--l);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .card.atrasado{border-color:#7a3b2a}
+  .card .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .num{font:800 11px Inter;letter-spacing:.12em;color:var(--o);text-transform:uppercase}
+  .card h3{margin:2px 0 0;font:900 19px Archivo,sans-serif;line-height:1.15}
+  .info{display:grid;gap:3px;color:var(--s);font-size:13px}.info b{color:var(--t);font-weight:600}
+  .bloco{background:#0c0e12;border:1px solid var(--l);border-radius:10px;padding:9px 10px;font-size:13px;display:grid;gap:5px}
+  .bloco .lin{display:flex;justify-content:space-between;gap:8px;align-items:center}.bloco .lin span{color:var(--s)}
+  .bloco code{font:600 13px ui-monospace,monospace;color:var(--t);word-break:break-all}
+  .mini{padding:4px 8px;font-size:12px;border-radius:7px}
+  .card .acoes{margin-top:auto}
+  .vazio{border:2px dashed var(--l);border-radius:14px;display:grid;place-items:center;min-height:200px;color:var(--s);cursor:pointer;background:none;font:600 15px Inter}
+  .vazio:hover{border-color:var(--o);color:var(--o)}
   #entrar{max-width:380px;margin:70px auto;background:var(--c);border:1px solid var(--l);border-radius:14px;padding:22px}
   .erro{color:#ff9b9b;min-height:20px}
   @media (max-width:760px){.lado{grid-template-columns:1fr} table, thead, tbody, tr, td{display:block} thead{display:none} td{border:0;padding:6px 10px} tr{border-bottom:1px solid var(--l);padding:8px 0}}
@@ -47,26 +62,34 @@
 
 <section id="entrar" hidden>
   <h2 style="margin:0 0 10px;font:900 20px Archivo,sans-serif">Entrar</h2>
-  <label for="senhaAdmin">Senha do administrador</label><input type="password" id="senhaAdmin" autocomplete="current-password">
+  <label for="usuAdmin">Usuário</label><input id="usuAdmin" autocomplete="username" autocapitalize="none" placeholder="seu usuário">
+  <label for="senhaAdmin">Senha</label><input type="password" id="senhaAdmin" autocomplete="current-password">
   <p class="erro" id="erroEntrar" role="alert"></p>
   <button class="prim" id="btnEntrar" style="width:100%;justify-content:center">Entrar</button>
 </section>
 
 <main id="painel" hidden>
+  <div class="abas" role="tablist"><button role="tab" id="abaCli" aria-selected="true">Clientes</button><button role="tab" id="abaEq" aria-selected="false">Equipe</button></div>
   <div class="aviso" id="avisoBanco" hidden></div>
   <div class="kpis" id="kpis"></div>
   <div class="ferr">
     <input type="search" id="busca" placeholder="Buscar loja, dono, usuário…" aria-label="Buscar cliente">
     <select id="filtro" aria-label="Filtrar por situação"><option value="">Todas as situações</option><option value="em_dia">Em dia</option><option value="vencendo">Vencendo (7 dias)</option><option value="carencia">Em carência (48 h)</option><option value="suspensa">Suspensas</option></select>
-    <select id="ordem" aria-label="Ordenar"><option value="venc">Vencimento mais próximo</option><option value="loja">Nome da loja</option><option value="criada">Mais recentes</option><option value="valor">Maior valor</option></select>
+    <select id="ordem" aria-label="Ordenar"><option value="num">Ordem de cliente (1, 2, 3…)</option><option value="venc">Vencimento mais próximo</option><option value="loja">Nome da loja</option><option value="criada">Mais recentes</option><option value="valor">Maior valor</option></select>
   </div>
-  <table><thead><tr><th>Loja</th><th>Plano</th><th>Vencimento</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="linhas"></tbody></table>
+  <div class="cards" id="linhas"></div>
+</main>
+<main id="secEquipe" hidden>
+  <p style="color:var(--s);margin-top:0">Quem pode entrar neste painel. Todos podem criar clientes, registrar pagamentos e criar outros administradores.</p>
+  <div class="cards" id="equipe"></div>
 </main>
 
 <dialog id="dNovo"><form method="dialog" id="fNovo">
   <h2 style="margin:0 0 6px;font:900 19px Archivo,sans-serif">Novo cliente</h2>
   <div class="lado"><div><label for="nLoja">Nome da loja</label><input id="nLoja" required maxlength="60"></div><div><label for="nNome">Responsável</label><input id="nNome" maxlength="60"></div></div>
   <div class="lado"><div><label for="nContato">WhatsApp</label><input id="nContato" maxlength="40" inputmode="tel"></div><div><label for="nUsuario">Usuário (opcional)</label><input id="nUsuario" maxlength="24" placeholder="gerado pelo nome da loja"></div></div>
+  <div class="lado"><div><label for="nEnd">Endereço</label><input id="nEnd" maxlength="140"></div><div><label for="nInsta">Instagram</label><input id="nInsta" maxlength="40" placeholder="@loja"></div></div>
+  <div class="lado"><div><label for="nSenha">Senha (opcional)</label><input id="nSenha" maxlength="64" placeholder="em branco = gerar uma" autocomplete="off"></div><div><label for="nEmail">E-mail</label><input id="nEmail" type="email" maxlength="80"></div></div>
   <div class="lado"><div><label for="nPlano">Plano</label><select id="nPlano"></select></div><div><label for="nTvs">Quantas TVs</label><input id="nTvs" type="number" min="1" max="50" value="1"></div></div>
   <div class="lado"><div><label for="nTeste">Dias grátis de teste</label><input id="nTeste" type="number" min="0" max="30" value="0"></div><div><label for="nInst">Instalação</label><select id="nInst"><option value="">Ele mesmo instala (link da TV)</option><option value="1">Agendar instalação comigo</option></select></div></div>
   <label for="nObs">Observações</label><textarea id="nObs" rows="2" maxlength="300"></textarea>
@@ -81,6 +104,13 @@
   <div class="acoes"><button class="prim" id="btnCopiarAcesso">Copiar mensagem</button><a class="btn" id="btnZap" target="_blank" rel="noopener">Enviar pelo WhatsApp</a><button onclick="this.closest('dialog').close()">Fechar</button></div>
 </dialog>
 
+<dialog id="dEquipe"><form method="dialog">
+  <h2 style="margin:0 0 6px;font:900 19px Archivo,sans-serif">Novo administrador</h2>
+  <div class="lado"><div><label for="qNome">Nome</label><input id="qNome" maxlength="40" required></div><div><label for="qUsu">Usuário</label><input id="qUsu" maxlength="24" placeholder="gerado pelo nome" autocapitalize="none"></div></div>
+  <label for="qZap">WhatsApp</label><input id="qZap" maxlength="40" inputmode="tel">
+  <p class="erro" id="erroEq" role="alert"></p>
+  <div class="acoes"><button class="prim" id="btnCriarEq" value="ok">Criar e gerar senha</button><button value="cancel" formnovalidate>Cancelar</button></div>
+</form></dialog>
 <dialog id="dCliente"><div id="cliConteudo"></div></dialog>
 
 <script type="module">
@@ -93,13 +123,14 @@ async function api(acao, b = {}){
   const r = await fetch('/api/conta', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, token, ...b }) });
   const j = await r.json().catch(() => ({ erro: 'Resposta inválida.' })); if (r.status === 401){ sair(); } return { ok: r.ok, status: r.status, ...j };
 }
-function sair(){ token = ''; sessionStorage.removeItem('admin-token'); $('painel').hidden = true; $('btnNovo').hidden = $('btnSair').hidden = true; $('entrar').hidden = false; }
+function sair(){ token = ''; sessionStorage.removeItem('admin-token'); $('painel').hidden = true; $('secEquipe').hidden = true; $('btnNovo').hidden = $('btnSair').hidden = true; $('entrar').hidden = false; }
 $('btnSair').onclick = sair;
 $('btnEntrar').onclick = async () => {
-  const r = await api('admin-entrar', { senha: $('senhaAdmin').value });
+  const r = await api('admin-entrar', { usuario: $('usuAdmin').value, senha: $('senhaAdmin').value });
   if (!r.ok){ $('erroEntrar').textContent = r.erro; return; }
-  token = r.token; sessionStorage.setItem('admin-token', token); $('senhaAdmin').value = ''; carregar();
+  token = r.token; sessionStorage.setItem('admin-token', token); sessionStorage.setItem('admin-quem', r.quem?.nome || ''); $('senhaAdmin').value = ''; carregar();
 };
+$('usuAdmin').onkeydown = e => { if (e.key === 'Enter') $('senhaAdmin').focus(); };
 $('senhaAdmin').onkeydown = e => { if (e.key === 'Enter') $('btnEntrar').click(); };
 
 async function carregar(){
@@ -107,29 +138,77 @@ async function carregar(){
   if (r.status === 503){ $('entrar').hidden = false; $('erroEntrar').textContent = r.erro; return; }
   if (!r.ok){ if (r.status !== 401) $('estado').textContent = r.erro; return; }
   dados = r; $('entrar').hidden = true; $('painel').hidden = false; $('btnNovo').hidden = $('btnSair').hidden = false;
-  $('estado').textContent = 'Atualizado ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  $('estado').textContent = (sessionStorage.getItem('admin-quem') ? 'Olá, ' + sessionStorage.getItem('admin-quem') + ' · ' : '') + 'atualizado ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const s = r.resumo;
   $('kpis').innerHTML = [['Clientes', s.total], ['Ativos', s.ativas], ['TVs ligadas', s.tvs], ['Receita mensal recorrente', brl(s.mrr)], ['Atrasados', s.atrasadas]]
     .map(([t, v]) => `<div class="kpi"><span>${t}</span><b>${v}</b></div>`).join('');
   if (!$('nPlano').options.length) Object.entries(r.planos).forEach(([k, p]) => $('nPlano').append(new Option(`${p.nome} · ${brl(p.porMes)}/mês por TV`, k)));
   desenhar();
 }
+const linksTV = c => (c.links && c.links.length) ? c.links : Array.from({ length: c.tvs || 1 }, (_, i) => `${location.origin}/tv/?conta=${c.id}${i ? '&tela=' + (i + 1) : ''}`);
 function desenhar(){
   const b = $('busca').value.toLowerCase(), f = $('filtro').value, o = $('ordem').value;
-  let l = dados.contas.filter(c => !c.arquivada && (!f || c.situacao.codigo === f) && (!b || [c.loja, c.nome, c.usuario, c.contato].join(' ').toLowerCase().includes(b)));
-  l.sort((a, z) => o === 'loja' ? a.loja.localeCompare(z.loja) : o === 'criada' ? z.criada - a.criada : o === 'valor' ? z.valorPeriodo - a.valorPeriodo : a.venc - z.venc);
-  $('linhas').innerHTML = l.length ? '' : '<tr><td colspan="5" style="color:var(--s)">Nenhum cliente aqui ainda. Toque em "+ Novo cliente".</td></tr>';
+  const ordemCriacao = dados.contas.filter(c => !c.arquivada).sort((a, z) => a.criada - z.criada).map(c => c.id);
+  let l = dados.contas.filter(c => !c.arquivada && (!f || c.situacao.codigo === f) && (!b || [c.loja, c.nome, c.usuario, c.contato, c.endereco].join(' ').toLowerCase().includes(b)));
+  l.sort((a, z) => o === 'loja' ? a.loja.localeCompare(z.loja) : o === 'criada' ? z.criada - a.criada : o === 'valor' ? z.valorPeriodo - a.valorPeriodo : o === 'num' ? a.criada - z.criada : a.venc - z.venc);
+  $('linhas').innerHTML = '';
   l.forEach(c => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td><b>${esc(c.loja)}</b><small>${esc(c.nome)} · ${esc(c.contato)} · usuário ${esc(c.usuario)}</small>${c.instalacao?.quer ? `<small>Instalação: ${esc(c.instalacao.data || 'a combinar')}</small>` : ''}</td>
-      <td>${esc(c.plano_nome)} · ${c.tvs} TV${c.tvs > 1 ? 's' : ''}<small>${brl(c.valorPeriodo)} por período</small></td>
-      <td>${data(c.venc)}</td><td><span class="chip ${c.situacao.codigo}">${esc(c.situacao.texto)}</span></td>
-      <td class="acoes"><button data-a="ver">Ver ao vivo</button><button data-a="pagar" class="prim">Registrar pagamento</button><button data-a="mais">Mais</button></td>`;
-    tr.querySelector('[data-a=ver]').onclick = () => verAoVivo(c);
-    tr.querySelector('[data-a=pagar]').onclick = () => pagar(c);
-    tr.querySelector('[data-a=mais]').onclick = () => detalhes(c);
-    $('linhas').append(tr);
+    const el = document.createElement('article'); el.className = 'card' + (['carencia', 'suspensa'].includes(c.situacao.codigo) ? ' atrasado' : '');
+    const tvs = linksTV(c);
+    el.innerHTML = `<div class="top"><div><div class="num">Cliente ${ordemCriacao.indexOf(c.id) + 1}</div><h3>${esc(c.loja)}</h3></div><span class="chip ${c.situacao.codigo}">${esc(c.situacao.texto)}</span></div>
+      <div class="info">${c.nome ? `<div>Responsável: <b>${esc(c.nome)}</b></div>` : ''}${c.contato ? `<div>WhatsApp: <b>${esc(c.contato)}</b></div>` : ''}${c.endereco ? `<div>${esc(c.endereco)}</div>` : ''}${c.instagram ? `<div>${esc(c.instagram)}</div>` : ''}${c.email ? `<div>${esc(c.email)}</div>` : ''}</div>
+      <div class="bloco"><div class="lin"><span>Editor</span><code>${esc(location.host)}/dono/</code></div>
+        <div class="lin"><span>Usuário</span><code>${esc(c.usuario)}</code><button class="mini" data-a="copUsu">Copiar</button></div>
+        <div class="lin"><span>Senha</span><span style="font-size:12px">guardada só pelo cliente</span><button class="mini" data-a="senha">Nova senha</button></div></div>
+      <div class="bloco">${tvs.map((u, i) => `<div class="lin"><span>TV ${i + 1}</span><a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--o);font-size:12px;word-break:break-all">${esc(u.replace(/^https:\/\//, ''))}</a></div>`).join('')}</div>
+      <div class="info"><div>${esc(c.plano_nome)} · ${c.tvs} TV${c.tvs > 1 ? 's' : ''} · <b>${brl(c.valorPeriodo)}</b> por período</div><div>Vence em <b>${data(c.venc)}</b>${c.diaVenc ? ` · renova todo dia ${c.diaVenc}` : ''}</div></div>
+      <div class="acoes"><button data-a="ver">Ver ao vivo</button><button data-a="pagar" class="prim">Pagamento</button><button data-a="mais">Editar</button></div>`;
+    el.querySelector('[data-a=ver]').onclick = () => verAoVivo(c);
+    el.querySelector('[data-a=pagar]').onclick = () => pagar(c);
+    el.querySelector('[data-a=mais]').onclick = () => detalhes(c);
+    el.querySelector('[data-a=senha]').onclick = () => novaSenha(c);
+    el.querySelector('[data-a=copUsu]').onclick = async e => { try { await navigator.clipboard.writeText(c.usuario); e.target.textContent = 'Copiado'; } catch {} };
+    $('linhas').append(el);
   });
+  const novo = document.createElement('button'); novo.className = 'vazio'; novo.textContent = '+ Novo cliente'; novo.onclick = () => $('btnNovo').click(); $('linhas').append(novo);
+}
+async function novaSenha(c){
+  const propria = prompt(`Nova senha para ${c.loja} (usuário ${c.usuario}).\nDigite a senha que quer (mínimo 6) ou deixe em branco para gerar uma.\nA senha antiga para de funcionar.`, '');
+  if (propria === null) return;
+  if (propria && propria.length < 6) return alert('A senha precisa de pelo menos 6 caracteres.');
+  const r = await api('admin-nova-senha', { id: c.id, senha: propria }); if (!r.ok) return alert(r.erro); mostrarAcesso(r);
+}
+// ---------- equipe ----------
+$('abaCli').onclick = () => { $('abaCli').setAttribute('aria-selected', 'true'); $('abaEq').setAttribute('aria-selected', 'false'); $('secEquipe').hidden = true; ['kpis', 'linhas'].forEach(id => $(id).hidden = false); document.querySelector('.ferr').hidden = false; };
+$('abaEq').onclick = async () => { $('abaEq').setAttribute('aria-selected', 'true'); $('abaCli').setAttribute('aria-selected', 'false'); ['kpis', 'linhas'].forEach(id => $(id).hidden = true); document.querySelector('.ferr').hidden = true; $('secEquipe').hidden = false; equipe(); };
+async function equipe(){
+  const r = await api('admin-equipe-listar'); if (!r.ok) return;
+  $('equipe').innerHTML = '';
+  r.equipe.forEach(a => {
+    const el = document.createElement('article'); el.className = 'card';
+    el.innerHTML = `<div class="top"><div><div class="num">${a.mestre ? 'Administrador principal' : 'Administrador'}</div><h3>${esc(a.nome)}</h3></div>${a.inativo ? '<span class="chip suspensa">Desativado</span>' : '<span class="chip em_dia">Ativo</span>'}</div>
+      <div class="bloco"><div class="lin"><span>Usuário</span><code>${esc(a.usuario)}</code></div><div class="lin"><span>Entrar em</span><code>${esc(location.host)}/admin/</code></div></div>
+      <div class="info">${a.contato ? `<div>WhatsApp: <b>${esc(a.contato)}</b></div>` : ''}${a.ultimoAcesso ? `<div>Último acesso: ${new Date(a.ultimoAcesso).toLocaleString('pt-BR')}</div>` : ''}${a.criadoPor ? `<div>Criado por ${esc(a.criadoPor)}</div>` : ''}</div>
+      ${a.mestre ? '' : `<div class="acoes"><button data-a="s">Nova senha</button>${a.usuario === r.eu ? '' : `<button data-a="t">${a.inativo ? 'Reativar' : 'Desativar'}</button>`}</div>`}`;
+    el.querySelector('[data-a=s]')?.addEventListener('click', async () => { if (!confirm(`Gerar senha nova para ${a.nome}? A antiga para de funcionar.`)) return; const x = await api('admin-equipe-senha', { usuario: a.usuario }); if (!x.ok) return alert(x.erro); acessoEquipe(x); });
+    el.querySelector('[data-a=t]')?.addEventListener('click', async () => { const x = await api('admin-equipe-ativo', { usuario: a.usuario, ativo: !!a.inativo }); if (!x.ok) return alert(x.erro); equipe(); });
+    $('equipe').append(el);
+  });
+  const novo = document.createElement('button'); novo.className = 'vazio'; novo.textContent = '+ Novo administrador'; novo.onclick = () => { $('dEquipe').querySelector('form').reset(); $('erroEq').textContent = ''; $('dEquipe').showModal(); }; $('equipe').append(novo);
+}
+$('btnCriarEq').onclick = async e => {
+  e.preventDefault();
+  const r = await api('admin-equipe-criar', { nome: $('qNome').value, usuario: $('qUsu').value, contato: $('qZap').value });
+  if (!r.ok){ $('erroEq').textContent = r.erro; return; }
+  $('dEquipe').close(); acessoEquipe({ ...r, contato: $('qZap').value }); equipe();
+};
+function acessoEquipe(r){
+  const msg = `Seu acesso ao painel administrativo do Açougue Venda Rápida:\n\n${location.origin}/admin/\nUsuário: ${r.usuario}\nSenha: ${r.senha}\n\nGuarde a senha: ela não aparece de novo.`;
+  $('acessoTxt').textContent = msg; $('dAcesso').showModal();
+  $('btnCopiarAcesso').textContent = 'Copiar mensagem';
+  $('btnCopiarAcesso').onclick = async () => { try { await navigator.clipboard.writeText(msg); $('btnCopiarAcesso').textContent = 'Copiado'; } catch {} };
+  const fone = (r.contato || '').replace(/\D/g, '');
+  $('btnZap').href = `https://wa.me/${fone.length >= 10 ? (fone.startsWith('55') ? fone : '55' + fone) : ''}?text=${encodeURIComponent(msg)}`;
 }
 ['busca', 'filtro', 'ordem'].forEach(id => $(id).addEventListener('input', () => dados && desenhar()));
 
@@ -139,14 +218,14 @@ const atualizaValor = () => { const p = dados?.planos[$('nPlano').value]; if (p)
 $('btnNovo').onclick = () => { $('fNovo').reset(); $('erroNovo').textContent = ''; atualizaValor(); $('dNovo').showModal(); };
 $('btnCriar').onclick = async e => {
   e.preventDefault();
-  const r = await api('admin-criar', { loja: $('nLoja').value, nome: $('nNome').value, contato: $('nContato').value, usuario: $('nUsuario').value, plano: $('nPlano').value, tvs: $('nTvs').value, diasTeste: $('nTeste').value, instalacao: !!$('nInst').value, obs: $('nObs').value });
+  const r = await api('admin-criar', { loja: $('nLoja').value, nome: $('nNome').value, contato: $('nContato').value, usuario: $('nUsuario').value, endereco: $('nEnd').value, instagram: $('nInsta').value, email: $('nEmail').value, senha: $('nSenha').value, plano: $('nPlano').value, tvs: $('nTvs').value, diasTeste: $('nTeste').value, instalacao: !!$('nInst').value, obs: $('nObs').value });
   if (!r.ok){ $('erroNovo').textContent = r.erro; return; }
   $('dNovo').close(); mostrarAcesso(r); carregar();
 };
 function mostrarAcesso(r){
   const base = location.origin;
-  const msg = `Olá! Seu painel de preços está pronto.\n\nEditor (celular ou computador): ${base}/dono/\nUsuário: ${r.usuario}\nSenha: ${r.senha}\n\nLink da TV: ${base}/tv/?conta=${r.conta.id}\n\nPlano ${r.conta.plano_nome} · ${r.conta.tvs} TV(s) · vence em ${data(r.conta.venc)}.`;
-  $('acessoTxt').textContent = msg; $('dAcesso').showModal();
+  const msg = `Olá! Seu painel de preços está pronto.\n\nEditor (celular ou computador): ${base}/dono/\nUsuário: ${r.usuario}\nSenha: ${r.senha}\n\n${linksTV(r.conta).map((u, i) => `Link da TV ${i + 1}: ${u}`).join('\n')}\n\nPlano ${r.conta.plano_nome} · ${r.conta.tvs} TV(s) · vence em ${data(r.conta.venc)}.`;
+  $('acessoTxt').textContent = msg; $('dAcesso').showModal(); $('btnCopiarAcesso').textContent = 'Copiar mensagem';
   $('btnCopiarAcesso').onclick = async () => { try { await navigator.clipboard.writeText(msg); $('btnCopiarAcesso').textContent = 'Copiado'; } catch {} };
   const fone = (r.conta.contato || '').replace(/\D/g, '');
   $('btnZap').href = `https://wa.me/${fone.length >= 10 ? (fone.startsWith('55') ? fone : '55' + fone) : ''}?text=${encodeURIComponent(msg)}`;
@@ -172,14 +251,16 @@ function detalhes(c){
   $('cliConteudo').innerHTML = `<h2 style="margin:0 0 8px;font:900 19px Archivo,sans-serif">${esc(c.loja)}</h2>
     <div class="lado"><div><label>Loja</label><input id="eLoja" value="${esc(c.loja)}"></div><div><label>Responsável</label><input id="eNome" value="${esc(c.nome)}"></div></div>
     <div class="lado"><div><label>WhatsApp</label><input id="eContato" value="${esc(c.contato)}"></div><div><label>TVs</label><input id="eTvs" type="number" min="1" max="50" value="${c.tvs}"></div></div>
-    <div class="lado"><div><label>Vencimento</label><input id="eVenc" type="date" value="${new Date(c.venc - 3 * 3600e3).toISOString().slice(0, 10)}"></div><div><label>Renova todo dia (1 a 28)</label><input id="eDiaVenc" type="number" min="1" max="28" placeholder="livre" value="${c.diaVenc || ''}"></div></div><div class="lado"><div><label>Instalação (data)</label><input id="eInst" value="${esc(c.instalacao?.data || '')}" placeholder="ex.: 26/11 às 9h"></div></div>
+    <div class="lado"><div><label>Vencimento</label><input id="eVenc" type="date" value="${new Date(c.venc - 3 * 3600e3).toISOString().slice(0, 10)}"></div><div><label>Renova todo dia (1 a 28)</label><input id="eDiaVenc" type="number" min="1" max="28" placeholder="livre" value="${c.diaVenc || ''}"></div></div><div class="lado"><div><label>Endereço</label><input id="eEnd" value="${esc(c.endereco || '')}"></div><div><label>Instagram</label><input id="eInsta" value="${esc(c.instagram || '')}"></div></div>
+    <div class="lado"><div><label>E-mail</label><input id="eEmail" value="${esc(c.email || '')}"></div><div><label>Links curtos das TVs (um por linha)</label><textarea id="eLinks" rows="2" placeholder="em branco = link padrão">${esc((c.links || []).join('\n'))}</textarea></div></div>
+    <div class="lado"><div><label>Instalação (data)</label><input id="eInst" value="${esc(c.instalacao?.data || '')}" placeholder="ex.: 26/11 às 9h"></div></div>
     <label>Observações</label><textarea id="eObs" rows="2">${esc(c.obs || '')}</textarea>
     <h3 style="font-size:14px;margin:12px 0 4px">Pagamentos</h3><ul style="margin:0;padding-left:18px;color:var(--s)">${pags}</ul>
-    <div class="acoes" style="margin-top:12px"><button class="prim" id="bSalvar">Salvar</button><button id="bSenha">Gerar nova senha</button>
+    <div class="acoes" style="margin-top:12px"><button class="prim" id="bSalvar">Salvar</button><button id="bSenha">Nova senha</button>
       <button id="bBloq">${c.bloqueioManual ? 'Reativar' : 'Suspender agora'}</button><button id="bArq">Arquivar cliente</button><button onclick="this.closest('dialog').close()">Fechar</button></div>`;
   $('dCliente').showModal();
-  $('bSalvar').onclick = async () => { const r = await api('admin-editar', { id: c.id, loja: $('eLoja').value, nome: $('eNome').value, contato: $('eContato').value, tvs: $('eTvs').value, venc: $('eVenc').value, diaVenc: $('eDiaVenc').value, obs: $('eObs').value, instalacao: { quer: !!$('eInst').value, data: $('eInst').value } }); if (!r.ok) return alert(r.erro); $('dCliente').close(); carregar(); };
-  $('bSenha').onclick = async () => { if (!confirm('Gerar uma senha nova? A antiga para de funcionar.')) return; const r = await api('admin-nova-senha', { id: c.id }); if (!r.ok) return alert(r.erro); $('dCliente').close(); mostrarAcesso(r); };
+  $('bSalvar').onclick = async () => { const r = await api('admin-editar', { id: c.id, loja: $('eLoja').value, nome: $('eNome').value, contato: $('eContato').value, tvs: $('eTvs').value, venc: $('eVenc').value, diaVenc: $('eDiaVenc').value, obs: $('eObs').value, endereco: $('eEnd').value, instagram: $('eInsta').value, email: $('eEmail').value, links: $('eLinks').value, instalacao: { quer: !!$('eInst').value, data: $('eInst').value } }); if (!r.ok) return alert(r.erro); $('dCliente').close(); carregar(); };
+  $('bSenha').onclick = () => { $('dCliente').close(); novaSenha(c); };
   $('bBloq').onclick = async () => { const r = await api('admin-bloquear', { id: c.id, bloquear: !c.bloqueioManual }); if (!r.ok) return alert(r.erro); $('dCliente').close(); carregar(); };
   $('bArq').onclick = async () => { if (!confirm(`Arquivar ${c.loja}? A TV dele desliga. Os dados ficam guardados.`)) return; const r = await api('admin-arquivar', { id: c.id }); if (!r.ok) return alert(r.erro); $('dCliente').close(); carregar(); };
 }
