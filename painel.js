@@ -137,6 +137,13 @@ const CSS = `
 .pn .promo .escuro{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none}
 .pn.editavel .promo .foto{cursor:grab;touch-action:none}
 .pn .promo .semfoto{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;font-size:2.4cqh;opacity:.6;text-align:center;padding:4cqh}
+.pn .promo .sl{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;justify-content:flex-end;opacity:0;transition:opacity .9s ease}
+.pn .promo .sl.on{opacity:1}
+.pn .promo video.foto{width:100%;height:100%;object-fit:cover}
+.pn .promo .cola{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:1fr 1fr;gap:.6cqh}
+.pn .promo .cola i{background-size:cover;background-position:center}.pn .promo .cola i:first-child{grid-row:span 2}
+.pn .promo .pontos{position:absolute;top:1.6cqh;right:1.6cqh;display:flex;gap:.7cqh;z-index:2}
+.pn .promo .pontos b{width:1.2cqh;height:1.2cqh;border-radius:50%;background:rgba(255,255,255,.45)}.pn .promo .pontos b.on{background:#fff}
 .pn .promo .cx{position:relative;padding:2.6cqh 2.4cqh;background:linear-gradient(0deg,rgba(0,0,0,.82),rgba(0,0,0,.35) 70%,transparent);color:#fff}
 .pn .promo .rot{display:inline-block;font-weight:900;font-size:calc(2.4cqh * var(--pt,1));text-transform:uppercase;letter-spacing:.08em;padding:.5cqh 1.4cqh;border-radius:1cqh}
 .pn .promo .pit{font-weight:900;font-size:calc(min(6cqh,9cqw) * var(--pt,1));line-height:1;margin-top:1cqh}
@@ -402,15 +409,37 @@ export function desenhar(alvo, cfgBase, opcoes = {}){
   const temPromo = (opcoes.editavel ? cfg.promo?.ativa : promoValida(cfg)) && arr !== 'so-precos';
   const temLista = arr !== 'so-promo' || !temPromo;
   let promoEl = null, listaEl = null;
+  let trocaPromo = null;
   if (temPromo){
     promoEl = document.createElement('div'); promoEl.className = 'promo';
     promoEl.style.background = cor.faixa;
-    const p = cfg.promo;
-    promoEl.innerHTML = `${p.foto ? `<div class="foto" style="background-image:url('${p.foto}');background-position:${p.fx ?? 50}% ${p.fy ?? 50}%;${(p.zoom || 100) !== 100 ? `transform:scale(${p.zoom / 100});transform-origin:${p.fx ?? 50}% ${p.fy ?? 50}%;` : ''}${p.brilho && p.brilho !== 100 ? `filter:brightness(${p.brilho / 100}) saturate(${p.sat ?? 100}%);` : (p.sat && p.sat !== 100 ? `filter:saturate(${p.sat}%);` : '')}"></div>${p.escuro ? `<div class="escuro" style="background:rgba(0,0,0,${p.escuro / 100})"></div>` : ''}` : `<div class="semfoto">${opcoes.editavel ? 'Toque aqui para colocar a foto da semana' : ''}</div>`}
-      <div class="cx"><span class="rot" style="background:${cor.destaque};color:${contraste(cor.destaque, '#000000') > contraste(cor.destaque, '#ffffff') ? '#000' : '#fff'}">${esc(p.titulo || 'Promoção')}</span>
+    // 30/11/2026: vários slides na promoção (foto com preço, montagem de 3 fotos, vídeo curto) que passam sozinhos
+    const rotCor = `background:${cor.destaque};color:${contraste(cor.destaque, '#000000') > contraste(cor.destaque, '#ffffff') ? '#000' : '#fff'}`;
+    const filtro = p => p.brilho && p.brilho !== 100 ? `filter:brightness(${p.brilho / 100}) saturate(${p.sat ?? 100}%);` : (p.sat && p.sat !== 100 ? `filter:saturate(${p.sat}%);` : '');
+    const enq = p => `object-position:${p.fx ?? 50}% ${p.fy ?? 50}%;background-position:${p.fx ?? 50}% ${p.fy ?? 50}%;${(p.zoom || 100) !== 100 ? `transform:scale(${p.zoom / 100});transform-origin:${p.fx ?? 50}% ${p.fy ?? 50}%;` : ''}${filtro(p)}`;
+    const fundo = p => {
+      if (p.tipo === 'video' && p.video) return `<video class="foto" src="${esc(p.video)}" muted autoplay loop playsinline preload="auto" style="${enq(p)}"></video>`;
+      const fs = (p.fotos || []).filter(Boolean);
+      if (p.tipo === 'colagem' && fs.length) return `<div class="cola">${[0, 1, 2].map(k => `<i style="background-image:url('${esc(fs[k % fs.length])}')"></i>`).join('')}</div>`;
+      if (p.foto) return `<div class="foto" style="background-image:url('${esc(p.foto)}');${enq(p)}"></div>`;
+      return `<div class="semfoto">${opcoes.editavel ? 'Toque aqui para colocar a foto' : ''}</div>`;
+    };
+    const slideHTML = p => `${fundo(p)}${p.escuro ? `<div class="escuro" style="background:rgba(0,0,0,${p.escuro / 100})"></div>` : ''}
+      ${p.titulo || p.item || p.preco || p.validade ? `<div class="cx">${p.titulo !== '' ? `<span class="rot" style="${rotCor}">${esc(p.titulo || 'Promoção')}</span>` : ''}
       ${p.item ? `<div class="pit">${esc(p.item)}</div>` : ''}
       ${p.preco ? `<div class="pr">R$ ${brl(p.preco)}<small>/${esc(p.unidade || 'kg')}</small></div>` : ''}
-      ${p.validade ? `<div class="val">${esc(p.validade)}</div>` : ''}</div>`;
+      ${p.validade ? `<div class="val">${esc(p.validade)}</div>` : ''}</div>` : ''}`;
+    const hojeTxt = new Date().toISOString().slice(0, 10);
+    const slides = [cfg.promo, ...(cfg.promoSlides || []).filter(x => x && !x.oculto && (opcoes.editavel || !x.fim || x.fim >= hojeTxt))];
+    const ver = opcoes.editavel && Number.isInteger(opcoes.promoSlide) ? Math.min(opcoes.promoSlide, slides.length - 1) : null;
+    promoEl.innerHTML = slides.map((p, k) => `<div class="sl${(ver ?? 0) === k ? ' on' : ''}" data-k="${k}">${slideHTML(p)}</div>`).join('')
+      + (slides.length > 1 && ver === null ? `<div class="pontos">${slides.map((_, k) => `<b${k ? '' : ' class="on"'}></b>`).join('')}</div>` : '');
+    if (slides.length > 1 && ver === null){
+      let atualS = 0; const els = promoEl.querySelectorAll('.sl'), pts = promoEl.querySelectorAll('.pontos b');
+      const passa = () => { els[atualS].classList.remove('on'); pts[atualS]?.classList.remove('on'); atualS = (atualS + 1) % els.length; els[atualS].classList.add('on'); pts[atualS]?.classList.add('on');
+        const v = els[atualS].querySelector('video'); if (v){ try { v.currentTime = 0; v.play(); } catch (e) {} } };
+      trocaPromo = setInterval(passa, Math.max(3, cfg.promoTempo || 7) * 1000);
+    }
     promoEl.style.flex = temLista ? `0 0 ${cfg.divisao || 42}%` : '1';
   }
   if (temLista){
@@ -473,9 +502,11 @@ export function desenhar(alvo, cfgBase, opcoes = {}){
   }
 
   // 26/11/2026: no editor, arrastar a foto da promoção enquadra; a rodinha do mouse (ou pinça) dá zoom
-  const fotoEl = promoEl?.querySelector('.foto');
+  const slideVis = promoEl?.querySelector('.sl.on');
+  const fotoEl = slideVis?.querySelector('.foto');
   if (opcoes.editavel && fotoEl){
-    const P = () => cfgBase.promo;
+    const kVis = +(slideVis.dataset.k || 0);
+    const P = () => kVis ? (cfgBase.promoSlides || []).filter(x => x && !x.oculto)[kVis - 1] || cfgBase.promo : cfgBase.promo;
     const aplicaF = () => { const p = P(); fotoEl.style.backgroundPosition = `${p.fx ?? 50}% ${p.fy ?? 50}%`; fotoEl.style.transformOrigin = `${p.fx ?? 50}% ${p.fy ?? 50}%`; fotoEl.style.transform = `scale(${(p.zoom || 100) / 100})`; };
     promoEl.style.touchAction = 'none'; promoEl.style.cursor = 'grab';
     promoEl.addEventListener('pointerdown', e => {
@@ -568,7 +599,7 @@ export function desenhar(alvo, cfgBase, opcoes = {}){
     titulo: pn.querySelector('.topo .loja'), hora: pn.querySelector('.hora'), logo: pn.querySelector('.logo'),
     promo: promoEl, lista: listaEl, rod: pn.querySelector('.rod') }, encaixar);
 
-  return { parar(){ clearInterval(relogio); clearInterval(trocaFrase); clearInterval(trocaMsg); anim?.parar(); reposAlcas?.parar(); } };
+  return { parar(){ clearInterval(relogio); clearInterval(trocaFrase); clearInterval(trocaMsg); clearInterval(trocaPromo); anim?.parar(); reposAlcas?.parar(); } };
 }
 
 function arrastarLivre(pn, el, salvar, mudou){

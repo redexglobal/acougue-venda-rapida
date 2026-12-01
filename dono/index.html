@@ -190,6 +190,17 @@
 
   <details open><summary>Promoção da semana</summary>
     <label><input type="checkbox" id="promoAtiva"> Mostrar promoção</label>
+    <div style="margin:8px 0;padding:10px;background:#171311;border:1px solid var(--l);border-radius:12px">
+      <b style="font:800 14px Archivo,sans-serif">Slides da promoção (até 5, passam sozinhos na TV)</b>
+      <p class="estado" style="margin:4px 0 6px">Toque num slide para editar. Cada slide tem foto (ou 3 fotos, ou vídeo) e o próprio preço.</p>
+      <div id="slides" class="grupo" role="group" aria-label="Slides da promoção"></div>
+      <div class="grupo" style="margin-top:6px"><button type="button" id="slNovoFoto">+ Foto com preço</button><button type="button" id="slNovoCola">+ Montagem de 3 fotos</button><button type="button" id="slNovoVideo">+ Vídeo curto</button></div>
+      <label for="slModelo">Ou comece de um modelo pronto</label><select id="slModelo"><option value="">Escolha um modelo…</option></select>
+      <div id="slCola" hidden style="margin-top:8px"><label>Montagem: toque num quadro e depois numa foto pronta abaixo (ou envie/tire a foto)</label><div id="slSlots" style="display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:6px"></div></div>
+      <div id="slVideo" hidden style="margin-top:8px"><label for="slVideoArq">Vídeo de 3 a 5 segundos (MP4, até 3 MB, sem som na TV)</label><input type="file" id="slVideoArq" accept="video/mp4,video/webm,video/quicktime">
+        <label class="btn" style="margin-top:6px;cursor:pointer;display:inline-flex">Gravar vídeo com a câmera<input type="file" id="slVideoCam" accept="video/*" capture="environment" hidden></label></div>
+      <div class="lado" style="margin-top:8px"><div><label for="promoTempo">Tempo de cada slide: <b id="promoTempoV"></b></label><input type="range" id="promoTempo" min="3" max="15" step="1"></div><div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap"><button type="button" id="slPassar">Ver passando</button><button type="button" id="slTira">Remover este slide</button></div></div>
+    </div>
     <label for="promoFoto">Foto da promoção</label><input type="file" id="promoFoto" accept="image/*">
     <div class="grupo" style="margin-top:6px"><label class="btn prim" style="margin:0;cursor:pointer">Tirar foto com a câmera<input type="file" id="promoCam" accept="image/*" capture="environment" hidden></label><button type="button" id="promoTira">Remover foto</button></div>
     <div style="margin-top:10px;padding:10px;background:#171311;border:1px solid var(--l);border-radius:12px">
@@ -328,7 +339,7 @@ function salvar(){
 }
 function previa(){
   $('moldura').className = 'moldura ' + (cfg.orientacao || 'paisagem');
-  desenho?.parar(); desenho = desenhar($('previa'), cfg, { editavel: true, agora: diaPrevia === null ? new Date() : proximo(diaPrevia), mudou: () => { sincTam(); salvar(); previa(); } });
+  desenho?.parar(); desenho = desenhar($('previa'), cfg, { editavel: true, promoSlide: verPassando ? undefined : slide, agora: diaPrevia === null ? new Date() : proximo(diaPrevia), mudou: () => { sincTam(); salvar(); previa(); } });
   avisoContraste(); checarHorario(); checarLogo(); if (typeof rapido === 'function') try { rapido(); } catch {} try { sincPF(); } catch {}
   const img = $('previa').querySelector('.logo img');   // o tamanho da logo só é conhecido depois do load
   img?.addEventListener('load', checarLogo);
@@ -439,19 +450,100 @@ $('btnImprimir').onclick = () => {
   print();
 };
 
+// ---------- 30/11/2026: slides da promoção ----------
+var slide = 0, verPassando = false, slotM = 0;
+const SLIDES_MAX = 5;
+const PR = () => { if (slide && cfg.promoSlides?.[slide - 1]) return cfg.promoSlides[slide - 1]; slide = 0; return cfg.promo || (cfg.promo = { ativa: true }); };
+const setPR = o => { if (slide) cfg.promoSlides[slide - 1] = o; else cfg.promo = o; };
+async function subirMidia(dataUrl){
+  if (!conta.token) return dataUrl;   // sem conta: fica no aparelho
+  const r = await apiConta('midia', { dados: dataUrl }); if (r.ok) return r.url; throw new Error(r.erro || 'Não consegui enviar o arquivo.');
+}
+function porFoto(url){
+  const p = PR();
+  if (p.tipo === 'colagem'){ p.fotos = [...(p.fotos || [])]; p.fotos[slotM] = url; slotM = (slotM + 1) % 3; }
+  else setPR({ ...p, tipo: 'foto', foto: url, fx: 50, fy: 50, zoom: 100 });
+  if (cfg.promo) cfg.promo.ativa = true; if (cfg.arranjo === 'so-precos') cfg.arranjo = 'promo-esq';
+  sincSlide();
+}
+const F = id => fotoGrande(id);
+const MODELOS_PROMO = [
+  { n: 'Oferta do dia (foto + preço)', s: { tipo: 'foto', titulo: 'Oferta do dia', item: 'Contrafilé', unidade: 'kg', foto: '/fotos/promo-contrafile.webp' } },
+  { n: 'Kit churrasco (3 fotos)', s: { tipo: 'colagem', titulo: 'Kit churrasco', item: 'Kit churrasco completo', unidade: 'un', fotos: [F('fraldinha-crua'), F('linguica-crua'), F('costelinha-suina')] } },
+  { n: 'Feijoada completa (3 fotos)', s: { tipo: 'colagem', titulo: 'Combo da semana', item: 'Kit feijoada', unidade: 'un', fotos: [F('costelinha-suina'), F('bacon'), F('pe-suino')] } },
+  { n: 'Frango da semana', s: { tipo: 'foto', titulo: 'Só esta semana', item: 'Filé de frango', unidade: 'kg', foto: F('file-frango') } },
+  { n: 'Especial para a ceia (3 fotos)', s: { tipo: 'colagem', titulo: 'Especial para a ceia', item: 'Lombo, panceta e costelinha', unidade: 'kg', fotos: [F('lombo-suino'), F('panceta'), F('costelinha-suina')] } },
+  { n: 'Leve mais, pague menos', s: { tipo: 'foto', titulo: 'Leve 2, pague menos', item: 'Carne moída', unidade: 'kg', foto: F('moida-crua') } },
+  { n: 'Nobre do fim de semana', s: { tipo: 'foto', titulo: 'Fim de semana', item: 'Filé mignon', unidade: 'kg', foto: '/fotos/promo-file-mignon.webp' } },
+];
+MODELOS_PROMO.forEach((m, k) => $('slModelo').append(new Option(m.n, k)));
+function novoSlide(base){
+  cfg.promoSlides = (cfg.promoSlides || []).filter(Boolean);
+  if (cfg.promoSlides.length + 1 >= SLIDES_MAX){ toast(`No máximo ${SLIDES_MAX} slides. Remova um para pôr outro.`); return false; }
+  cfg.promoSlides.push({ titulo: 'Promoção', ...JSON.parse(JSON.stringify(base)) }); slide = cfg.promoSlides.length; verPassando = false; slotM = 0;
+  if (cfg.promo) cfg.promo.ativa = true; if (cfg.arranjo === 'so-precos') cfg.arranjo = 'promo-esq';
+  sincSlide(); mudou(); return true;
+}
+$('slNovoFoto').onclick = () => novoSlide({ tipo: 'foto' }) && toast('Slide novo. Escolha a foto e o preço abaixo.');
+$('slNovoCola').onclick = () => novoSlide({ tipo: 'colagem', fotos: [] }) && toast('Montagem nova: toque num quadro e escolha as 3 fotos.');
+$('slNovoVideo').onclick = () => novoSlide({ tipo: 'video', titulo: '' }) && toast('Slide de vídeo: envie ou grave um vídeo de 3 a 5 segundos.');
+$('slModelo').onchange = e => { const m = MODELOS_PROMO[+e.target.value]; e.target.value = ''; if (m && novoSlide(m.s)) toast(`Modelo "${m.n}" colocado. Coloque o preço.`); };
+$('slTira').onclick = () => {
+  if (!slide){ toast('O slide 1 é a promoção principal: troque a foto ou desligue "Mostrar promoção".'); return; }
+  if (!confirm(`Remover o slide ${slide + 1}?`)) return;
+  cfg.promoSlides.splice(slide - 1, 1); slide = 0; sincSlide(); mudou(); toast('Slide removido.');
+};
+$('slPassar').onclick = () => { verPassando = !verPassando; sincSlide(); };
+$('promoTempo').addEventListener('input', e => { cfg.promoTempo = +e.target.value; $('promoTempoV').textContent = cfg.promoTempo + ' s'; mudou(); });
+async function pegarVideo(f){
+  if (!f) return;
+  if (!conta.token){ toast('Para usar vídeo, entre na sua conta (botão "Entrar na minha conta").'); return; }
+  if (f.size > 3 * 1024 * 1024){ toast('Vídeo grande demais: use até 5 segundos (até 3 MB).'); return; }
+  const url = URL.createObjectURL(f); const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.src = url;
+  const dur = await new Promise(ok => { v.onloadedmetadata = () => ok(v.duration); v.onerror = () => ok(NaN); setTimeout(() => ok(NaN), 6000); }); URL.revokeObjectURL(url);
+  if (isFinite(dur) && dur > 6.5){ toast(`Esse vídeo tem ${Math.round(dur)} segundos. Use um de 3 a 5 segundos.`); return; }
+  toast('Enviando o vídeo…');
+  try {
+    const dados = await new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(f); });
+    const link = await subirMidia(String(dados).replace(/^data:video\/[\w.+-]*;/, f.type && /mp4|webm|quicktime/.test(f.type) ? `data:${f.type};` : 'data:video/mp4;'));
+    setPR({ ...PR(), tipo: 'video', video: link }); sincSlide(); mudou(); toast('Vídeo colocado. Ele passa sem som na TV.');
+  } catch (er){ toast(er.message); }
+}
+$('slVideoArq').onchange = e => { pegarVideo(e.target.files[0]); e.target.value = ''; };
+$('slVideoCam').onchange = e => { pegarVideo(e.target.files[0]); e.target.value = ''; };
+function desenhaSlides(){
+  const todos = [cfg.promo || {}, ...(cfg.promoSlides || [])];
+  const mini = p => p.tipo === 'video' ? '' : p.tipo === 'colagem' ? (p.fotos || [])[0] : p.foto;
+  $('slides').innerHTML = todos.map((p, k) => `<button type="button" data-s="${k}" aria-pressed="${!verPassando && k === slide}" title="${esc2(p.item || p.titulo || '')}" style="width:64px;height:64px;padding:0;position:relative;border-radius:10px;overflow:hidden;background:${mini(p) ? `url('${mini(p)}') center/cover` : '#222'}">
+    <b style="position:absolute;left:3px;top:3px;background:rgba(0,0,0,.75);color:#fff;border-radius:6px;padding:0 5px;font-size:11px">${k + 1}</b>${p.tipo === 'video' ? '<span style="font-size:22px">▶</span>' : ''}${p.tipo === 'colagem' ? '<span style="position:absolute;right:3px;bottom:3px;background:rgba(0,0,0,.75);color:#fff;border-radius:6px;padding:0 4px;font-size:10px">3 fotos</span>' : ''}</button>`).join('');
+  $('slPassar').textContent = verPassando ? 'Voltar a editar' : 'Ver passando';
+  $('slPassar').hidden = todos.length < 2;
+}
+const esc2 = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+$('slides').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; slide = +b.dataset.s; verPassando = false; slotM = 0; sincSlide(); };
+$('slSlots').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; slotM = +b.dataset.m; sincSlide(); };
+function sincSlide(){
+  const p = PR();
+  [['promoTitulo', 'titulo', ''], ['promoItem', 'item', ''], ['promoPreco', 'preco', ''], ['promoUn', 'unidade', 'kg'], ['promoVal', 'validade', '']].forEach(([id, k, d]) => { const e = $(id); if (e && document.activeElement !== e) e.value = p[k] ?? d; });
+  $('slCola').hidden = p.tipo !== 'colagem'; $('slVideo').hidden = p.tipo !== 'video';
+  if (p.tipo === 'colagem') $('slSlots').innerHTML = [0, 1, 2].map(m => `<button type="button" data-m="${m}" aria-label="Quadro ${m + 1}" style="aspect-ratio:${m ? '1' : '1.25'};padding:0;border-radius:8px;background:${p.fotos?.[m] ? `url('${p.fotos[m]}') center/cover` : '#222'};${m === slotM ? 'outline:3px solid var(--o)' : ''}">${p.fotos?.[m] ? '' : m + 1}</button>`).join('');
+  $('promoTempo').value = cfg.promoTempo || 7; $('promoTempoV').textContent = (cfg.promoTempo || 7) + ' s';
+  desenhaSlides(); try { sincPF(); promoGaleria(); } catch (e) {} previa();
+}
+
 // ---------- promoção ----------
 const liga = (id, get, set, ev = 'input') => { const e = $(id); get(e); e.addEventListener(ev, () => { set(e); mudou(); }); };
 liga('promoAtiva', e => e.checked = cfg.promo.ativa, e => cfg.promo.ativa = e.checked, 'change');
-liga('promoTitulo', e => e.value = cfg.promo.titulo || '', e => cfg.promo.titulo = e.value);
-liga('promoItem', e => e.value = cfg.promo.item || '', e => cfg.promo.item = e.value);
-liga('promoPreco', e => e.value = cfg.promo.preco ?? '', e => cfg.promo.preco = parseFloat(e.value) || 0);
-liga('promoUn', e => e.value = cfg.promo.unidade || 'kg', e => cfg.promo.unidade = e.value, 'change');
+liga('promoTitulo', e => e.value = PR().titulo || '', e => PR().titulo = e.value);
+liga('promoItem', e => e.value = PR().item || '', e => PR().item = e.value);
+liga('promoPreco', e => e.value = PR().preco ?? '', e => PR().preco = parseFloat(e.value) || 0);
+liga('promoUn', e => e.value = PR().unidade || 'kg', e => PR().unidade = e.value, 'change');
 liga('promoIni', e => e.value = cfg.promo.inicio || '', e => cfg.promo.inicio = e.value, 'change');
 liga('promoFim', e => e.value = cfg.promo.fim || '', e => cfg.promo.fim = e.value, 'change');
-liga('promoVal', e => e.value = cfg.promo.validade || '', e => cfg.promo.validade = e.value);
-$('promoFoto').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { cfg.promo = { ...(cfg.promo || {}), ativa: true, foto: await reduzirImagem(f, 1400, .8), fx: 50, fy: 50, zoom: 100 }; mudou(); toast('Foto da promoção colocada.'); } catch (er) { toast(er.message); } };
-$('promoCam').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { cfg.promo = { ...(cfg.promo || {}), ativa: true, foto: await reduzirImagem(f, 1400, .8), fx: 50, fy: 50, zoom: 100 }; mudou(); toast('Foto da promoção colocada.'); } catch (er) { toast(er.message); } };
-$('promoTira').onclick = () => { cfg.promo.foto = null; mudou(); };
+liga('promoVal', e => e.value = PR().validade || '', e => PR().validade = e.value);
+$('promoFoto').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { porFoto(await subirMidia(await reduzirImagem(f, 1400, .8))); mudou(); toast('Foto colocada no slide.'); } catch (er) { toast(er.message); } };
+$('promoCam').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { porFoto(await subirMidia(await reduzirImagem(f, 1400, .8))); mudou(); toast('Foto colocada no slide.'); } catch (er) { toast(er.message); } };
+$('promoTira').onclick = () => { const p = PR(); if (p.tipo === 'colagem'){ p.fotos = [...(p.fotos || [])]; p.fotos[slotM] = null; } else if (p.tipo === 'video') p.video = null; else p.foto = null; sincSlide(); mudou(); };
 
 // ---------- layout ----------
 function grupo(id, opcoes, chave){
@@ -631,7 +723,7 @@ clique('rNatalCor', b => natalCfg().corFaixa = b.dataset.v);
 $('rNatalCores').onclick = () => { if (!cfg.coresAntesNatal) cfg.coresAntesNatal = { cores: cfg.cores || null, tema: cfg.tema, estilo: cfg.estilo || 'padrao' }; cfg.cores = { fundo: '#7a0d12', texto: '#fff6e6', destaque: '#e8c35a', preco: '#ffe08a', faixa: '#5e080c' }; cfg.estilo = 'natal'; natalCfg().ativo = true; mudou(); toast('Cores de Natal no painel.'); };
 $('rNatalVolta').onclick = () => { const a = cfg.coresAntesNatal; if (!a) return; cfg.cores = a.cores; cfg.tema = a.tema; cfg.estilo = a.estilo; delete cfg.coresAntesNatal; mudou(); toast('Cores de antes de volta.'); };
 function fotosPromo(){ let id = null; try { id = conta.dados?.id; } catch {} const lista = [...FOTOS_PROMO, ...(FOTOS_DA_LOJA[id] || []), ...FOTOS.filter(f => FOTOS_HQ.includes(f.id)).map(f => [fotoGrande(f.id), f.nome])]; $('rFotosPromo').innerHTML = lista.map(([u, t]) => `<button type="button" data-u="${u}" title="${t}" style="padding:0;aspect-ratio:1;background:url('${u}') center/cover;border-radius:8px" aria-label="Usar foto: ${t}"></button>`).join(''); }
-$('rFotosPromo').onclick = e => { const b = e.target.closest('button'); if (!b) return; cfg.promo = { ...(cfg.promo || {}), ativa: true, foto: b.dataset.u }; if (cfg.arranjo === 'so-precos') cfg.arranjo = 'promo-esq'; mudou(); toast('Foto colocada na promoção.'); };
+$('rFotosPromo').onclick = e => { const b = e.target.closest('button'); if (!b) return; porFoto(b.dataset.u); mudou(); toast('Foto colocada na promoção.'); };
 fotosPromo(); setTimeout(fotosPromo, 2500);
 rapido();
 
@@ -738,22 +830,22 @@ function promoGaleria(){
   const esc = cfg.fotosEscondidas || [];
   const todas = [['promo-ancho', 'Bife ancho'], ['promo-contrafile', 'Contrafilé'], ['promo-file-mignon', 'Filé mignon']].map(([id, nome]) => ({ id, nome, so: true })).concat(FOTOS.filter(f => FOTOS_HQ.includes(f.id)));
   const lista = todas.filter(f => promoVerEsc ? esc.includes(f.id) : !esc.includes(f.id));
-  $('promoProntas').innerHTML = lista.map(f => `<div style="position:relative"><button type="button" data-p="${f.id}" title="${f.nome}" aria-label="Usar a foto ${f.nome}" style="display:block;width:100%;aspect-ratio:1;padding:0;border-radius:8px;background:url(${f.so ? fotoGrande(f.id) : fotoPequena(f.id)}) center/cover;${cfg.promo?.foto === fotoGrande(f.id) ? 'outline:3px solid var(--o)' : ''}"></button><button type="button" data-${promoVerEsc ? 'pv' : 'px'}="${f.id}" title="${promoVerEsc ? 'Voltar para a lista' : 'Esconder da lista'}" aria-label="${promoVerEsc ? 'Voltar' : 'Esconder'} ${f.nome}" style="position:absolute;right:2px;top:2px;width:20px;height:20px;padding:0;border-radius:50%;background:rgba(0,0,0,.75);color:#fff;font-size:11px;border:1px solid rgba(255,255,255,.5)">${promoVerEsc ? '↺' : '✕'}</button></div>`).join('');
+  $('promoProntas').innerHTML = lista.map(f => `<div style="position:relative"><button type="button" data-p="${f.id}" title="${f.nome}" aria-label="Usar a foto ${f.nome}" style="display:block;width:100%;aspect-ratio:1;padding:0;border-radius:8px;background:url(${f.so ? fotoGrande(f.id) : fotoPequena(f.id)}) center/cover;${PR()?.foto === fotoGrande(f.id) ? 'outline:3px solid var(--o)' : ''}"></button><button type="button" data-${promoVerEsc ? 'pv' : 'px'}="${f.id}" title="${promoVerEsc ? 'Voltar para a lista' : 'Esconder da lista'}" aria-label="${promoVerEsc ? 'Voltar' : 'Esconder'} ${f.nome}" style="position:absolute;right:2px;top:2px;width:20px;height:20px;padding:0;border-radius:50%;background:rgba(0,0,0,.75);color:#fff;font-size:11px;border:1px solid rgba(255,255,255,.5)">${promoVerEsc ? '↺' : '✕'}</button></div>`).join('');
   const n = todas.filter(f => esc.includes(f.id)).length;
   $('promoProntasVer').hidden = !promoVerEsc && !n; $('promoProntasVer').textContent = promoVerEsc ? 'Voltar para a lista' : `Ver escondidas (${n})`;
 }
 $('promoProntas').onclick = e => { const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.px){ cfg.fotosEscondidas = [...(cfg.fotosEscondidas || []), b.dataset.px]; promoGaleria(); mudou(); return; }
   if (b.dataset.pv){ cfg.fotosEscondidas = (cfg.fotosEscondidas || []).filter(x => x !== b.dataset.pv); promoGaleria(); mudou(); return; }
-  if (b.dataset.p){ cfg.promo = { ...(cfg.promo || {}), ativa: true, foto: fotoGrande(b.dataset.p), fx: 50, fy: 50, zoom: 100 }; promoGaleria(); mudou(); toast('Foto da promoção trocada. Arraste na prévia para enquadrar.'); } };
+  if (b.dataset.p){ porFoto(fotoGrande(b.dataset.p)); mudou(); toast('Foto da promoção trocada. Arraste na prévia para enquadrar.'); } };
 $('promoProntasVer').onclick = () => { promoVerEsc = !promoVerEsc; promoGaleria(); };
 promoGaleria();
 // enquadramento da foto da promoção
 const PF = [['pfZoom', 'zoom', 100], ['pfX', 'fx', 50], ['pfY', 'fy', 50], ['pfBri', 'brilho', 100], ['pfSat', 'sat', 100], ['pfEsc', 'escuro', 0]];
-function sincPF(){ PF.forEach(([id, k, d]) => { const e = $(id); if (e && document.activeElement !== e) e.value = cfg.promo?.[k] ?? d; }); }
-PF.forEach(([id, k]) => $(id).addEventListener('input', e => { cfg.promo = { ...(cfg.promo || {}) }; cfg.promo[k] = +e.target.value; mudou(); }));
-$('pfVolta').onclick = () => { ['zoom', 'fx', 'fy', 'brilho', 'sat', 'escuro'].forEach(k => delete cfg.promo[k]); mudou(); toast('Foto de volta ao normal.'); };
-sincPF();
+function sincPF(){ PF.forEach(([id, k, d]) => { const e = $(id); if (e && document.activeElement !== e) e.value = PR()?.[k] ?? d; }); }
+PF.forEach(([id, k]) => $(id).addEventListener('input', e => { setPR({ ...PR(), [k]: +e.target.value }); mudou(); }));
+$('pfVolta').onclick = () => { ['zoom', 'fx', 'fy', 'brilho', 'sat', 'escuro'].forEach(k => delete PR()[k]); mudou(); toast('Foto de volta ao normal.'); };
+sincPF(); sincSlide();
 // 26/11/2026: escolher a foto de cada corte (galeria pronta, foto própria ou sem foto)
 let fotoDe = null, verEscondidas = false;
 // galeria: fotos prontas (alta resolução) que o dono não escondeu + as fotos que ele mesmo enviou (cfg.galeria)
